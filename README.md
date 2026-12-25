@@ -1,1 +1,3 @@
-# life-hub-app
+# Life Hub
+
+Sign-in page for a private app.

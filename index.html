@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en-AU"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; connect-src 'self' blob: https://script.google.com https://script.googleusercontent.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Life Hub</title>
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#3a1748">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#3a1748;color:#fff;font:17px/1.5 system-ui,sans-serif;padding:20px}
+main{width:min(380px,100%);display:grid;gap:14px;text-align:center;justify-items:stretch}img{width:96px;height:96px;border-radius:24px;justify-self:center}
+h1{font:400 40px/1.1 Georgia,serif;margin:0}p{margin:0;color:#e9d8f0}form{display:grid;gap:12px}form[hidden],button[hidden]{display:none}
+input{font:inherit;font-size:18px;min-height:52px;border:0;border-radius:16px;padding:0 16px;width:100%;color:#22142b;background:#fff;text-align:center}
+#code{font-size:26px;letter-spacing:.18em}button{font:inherit;font-weight:700;min-height:52px;border:0;border-radius:999px;background:#ff4f8b;color:#2a0616;cursor:pointer}
+button:disabled{opacity:.6}.plain{background:none;color:#ffd1e1;text-decoration:underline;font-weight:500}:focus-visible{outline:3px solid #fff;outline-offset:3px}#msg{min-height:1.5em;color:#ffd1e1}
+</style></head><body>
+<main><img src="icon-192.png" alt=""><h1>Life Hub</h1>
+<p id="lead" hidden>This one's private. Enter your email and I'll send you a code.</p>
+<form id="f1" hidden><input id="email" type="email" autocomplete="email" required placeholder="Your email" aria-label="Your email"><button>Send me a code</button></form>
+<form id="f2" hidden><input id="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="11" placeholder="Code" aria-label="Code from the email"><button>Sign in</button><button type="button" class="plain" id="again">Start again</button></form>
+<p id="msg" role="status">Opening…</p></main>
+<script src="config.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i),say=t=>{$("msg").textContent=t};
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.__bip=e});
+const post=async(o)=>{let j;try{j=await(await fetch(self.__LH_EXEC,{method:"POST",body:JSON.stringify(o),credentials:"omit",redirect:"follow"})).json()}catch(e){throw new Error("Couldn't connect. Check your internet and try again.")}
+  if(!j.ok){const e=new Error(j.e||"Something went wrong. Try again.");e.signin=j.signin;throw e}return j.r};
+const hex=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,"0")).join("");
+async function worker(){if(!("serviceWorker"in navigator))return;try{const r=await navigator.serviceWorker.register("sw.js");r.update().catch(()=>{});
+  if(!navigator.serviceWorker.controller)await Promise.race([new Promise(k=>navigator.serviceWorker.addEventListener("controllerchange",k,{once:true})),new Promise(k=>setTimeout(k,4000))])}catch(e){}}
+const open=html=>{document.open();document.write(html);document.close()};
+async function start(){const s=localStorage.getItem("lh_s");
+  if(!s){ask();worker();return}
+  await worker();
+  const auth=await caches.open("lh-auth");if(!await auth.match("./__s"))await auth.put("./__s",new Response(s));
+  const c=await caches.open("lh-app"),hit=await c.match("./__app");if(hit){open(await hit.text());return}
+  try{const i=await post({fn:"boot",s,args:[""]});await c.put("./__app",new Response(i.html,{headers:{"Content-Type":"text/html"}}));localStorage.setItem("lh_v",i.ver);open(i.html)}
+  catch(e){if(e.signin){localStorage.clear();for(const k of["lh-auth","lh-app","lh-img"])await caches.delete(k);ask("You've been signed out here. Sign in again.");return}
+    say(e.message);const b=document.createElement("button");b.textContent="Try again";b.onclick=()=>location.reload();$("msg").after(b)}}
+function ask(t){$("lead").hidden=false;$("f1").hidden=false;$("f2").hidden=true;$("email").value=localStorage.getItem("lh_e")||"";say(t||"");
+  if(localStorage.getItem("lh_d")&&Date.now()-localStorage.getItem("lh_t")<6e5)step2()}
+function step2(){$("f1").hidden=true;$("f2").hidden=false;$("lead").textContent="If that address has access, a code is on its way. It works for 10 minutes.";$("code").focus()}
+$("f1").addEventListener("submit",async e=>{e.preventDefault();const b=$("f1").querySelector("button"),em=$("email").value.trim();b.disabled=true;say("Sending…");
+  try{const d=hex(32);await post({fn:"signStart",args:[em,d]});localStorage.setItem("lh_d",d);localStorage.setItem("lh_e",em);localStorage.setItem("lh_t",Date.now());say("");step2()}catch(x){say(x.message)}b.disabled=false});
+$("again").addEventListener("click",()=>{["lh_d","lh_t"].forEach(k=>localStorage.removeItem(k));$("code").value="";$("lead").textContent="Enter your email and I'll send you a code.";ask()});
+$("f2").addEventListener("submit",async e=>{e.preventDefault();const b=$("f2").querySelector("button");b.disabled=true;say("Checking…");
+  try{const ua=navigator.userAgent,n=/Android/.test(ua)?(/Mobile/.test(ua)?"Android phone":"Android tablet"):/iPhone/.test(ua)?"iPhone":/iPad/.test(ua)?"iPad":/Windows/.test(ua)?"Windows computer":/Mac/.test(ua)?"Mac":"Computer";
+    const t=await post({fn:"signVerify",args:[localStorage.getItem("lh_e"),localStorage.getItem("lh_d"),$("code").value,n]});
+    ["lh_d","lh_e","lh_t"].forEach(k=>localStorage.removeItem(k));localStorage.setItem("lh_s",t);say("Opening…");location.reload()}catch(x){say(x.message);b.disabled=false}});
+start().catch(()=>say("Something went wrong. Reload to try again."));
+})();
+</script></body></html>
