@@ -1,5 +1,5 @@
 /* Life Hub service worker: keeps the empty shell for a fast start, fetches photos with the signed-in session, shows notifications. */
-const V='lh-shell-2',SHELL=['./','./manifest.json','./icon-192.png','./icon-512.png','./badge-96.png','./config.js'];
+const V='lh-shell-3',SHELL=['./','./manifest.json','./icon-192.png','./icon-512.png','./badge-96.png','./config.js'];
 importScripts('./config.js');
 addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))));skipWaiting()});
 addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(/^lh-shell-/.test(k)&&k!==V)await caches.delete(k);await clients.claim()})()));
