@@ -1,5 +1,5 @@
 /* Life Hub service worker: keeps the empty shell for a fast start, fetches photos with the signed-in session, shows notifications. */
-const V='lh-shell-3',SHELL=['./','./manifest.json','./icon-192.png','./icon-512.png','./badge-96.png','./config.js'];
+const V='lh-shell-4',SHELL=['./','./manifest.json','./icon-192.png','./icon-512.png','./badge-96.png','./config.js'];
 importScripts('./config.js');
 addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))));skipWaiting()});
 addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(/^lh-shell-/.test(k)&&k!==V)await caches.delete(k);await clients.claim()})()));
@@ -10,7 +10,12 @@ async function photo(id){const c=await caches.open('lh-img'),k='./__img/'+id;con
   try{const f=await api('file',id),b=Uint8Array.from(atob(f.b64),x=>x.charCodeAt(0));
     const r=new Response(b,{headers:{'Content-Type':f.type==='application/pdf'?f.type:'image/jpeg','X-Content-Type-Options':'nosniff'}});await c.put(k,r.clone());return r}
   catch(e){return new Response('Not available right now.',{status:503,headers:{'Content-Type':'text/plain'}})}}
-addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
+/* the phone's Share button posts here. The files wait on this phone until the Snap pop-up sends or drops them */
+async function shared(req){try{const L=(await req.formData()).getAll('files').filter(f=>f instanceof File&&/^(image\/|application\/pdf$)/.test(f.type)).slice(0,12);await caches.delete('lh-share');const c=await caches.open('lh-share');
+  for(let i=0;i<L.length;i++)await c.put('./__share/'+String(i).padStart(2,'0'),new Response(L[i],{headers:{'Content-Type':L[i].type}}))}catch(e){}
+  return Response.redirect(new URL('./#snap',registration.scope).href,303)}
+addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method==='POST'&&u.origin===location.origin&&u.pathname==='/share'){e.respondWith(shared(e.request));return}
+  if(e.request.method!=='GET'||u.origin!==location.origin)return;
   const m=u.pathname.match(/\/(?:_blob\/([0-9a-f]{32})|(plant\d{1,3}\.jpg))$/);
   if(m){e.respondWith(photo(m[1]||m[2]));return}
   if(e.request.mode==='navigate'&&!u.pathname.includes('/_blob/')){e.respondWith(caches.match('./',{cacheName:V}).then(r=>r||fetch(e.request)));return}
